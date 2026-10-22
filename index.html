@@ -1957,24 +1957,32 @@
       throw { kind: 'decrypt' };   // wrong key or tampered data: AES-GCM refuses it
     }
   }
+  // a request that never answers (phone suspended mid-request, bad network) must not block syncing forever
+  const API_TIMEOUT = 20000;
   async function api(cred, method, body) {
-    let res;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT);
     try {
-      res = await fetch(SYNC_URL + '/v1/data', {
-        method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
-        headers: Object.assign({ Authorization: 'Bearer ' + cred.auth }, body ? { 'Content-Type': 'application/json' } : {}),
-        body: body ? JSON.stringify(body) : undefined
-      });
-    } catch {
-      throw { kind: 'offline' };
+      let res;
+      try {
+        res = await fetch(SYNC_URL + '/v1/data', {
+          method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctrl.signal,
+          headers: Object.assign({ Authorization: 'Bearer ' + cred.auth }, body ? { 'Content-Type': 'application/json' } : {}),
+          body: body ? JSON.stringify(body) : undefined
+        });
+      } catch {
+        throw { kind: 'offline' };
+      }
+      if (res.status === 401) throw { kind: 'auth' };
+      if (res.status !== 200 && res.status !== 409) throw { kind: 'server' };
+      let j;
+      try { j = await res.json(); } catch { throw { kind: ctrl.signal.aborted ? 'offline' : 'server' }; }
+      if (!j || !Number.isInteger(j.rev) || ('data' in j && j.data !== null && typeof j.data !== 'string')) throw { kind: 'server' };
+      if (res.status === 409) j.conflict = true;
+      return j;
+    } finally {
+      clearTimeout(timer);
     }
-    if (res.status === 401) throw { kind: 'auth' };
-    if (res.status !== 200 && res.status !== 409) throw { kind: 'server' };
-    let j;
-    try { j = await res.json(); } catch { throw { kind: 'server' }; }
-    if (!j || !Number.isInteger(j.rev) || ('data' in j && j.data !== null && typeof j.data !== 'string')) throw { kind: 'server' };
-    if (res.status === 409) j.conflict = true;
-    return j;
   }
 
   const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -2004,7 +2012,7 @@
     return pack(r.tasks, r.notes, r.tombs);
   }
 
-  let syncState = 'idle', syncAt = 0, syncBusy = false, syncAgain = false, syncTimer = null;
+  let syncState = 'idle', syncAt = 0, syncBusy = false, syncAgain = false, syncTimer = null, syncRun = 0, syncStarted = 0;
   function scheduleSync(ms) {
     if (currentAcc === LOCAL) return;
     clearTimeout(syncTimer);
@@ -2014,30 +2022,38 @@
     const acc = currentAcc;
     if (acc === LOCAL) return;
     if (!SYNC_URL) { setSync('nocloud'); return; }
-    if (syncBusy) { syncAgain = true; return; }
+    // a run older than a minute is considered dead: start a fresh one instead of waiting for it
+    if (syncBusy && Date.now() - syncStarted < 60000) { syncAgain = true; return; }
+    const run = ++syncRun;
     syncBusy = true;
+    syncStarted = Date.now();
     setSync('sync');
     let result = 'ok';
     try {
       if (!(window.crypto && crypto.subtle)) throw { kind: 'nocrypto' };
       const cred = await credsFor(acc);
+      let remote = await api(cred, 'GET');
       for (let i = 0; ; i++) {
-        const remote = await api(cred, 'GET');
         const obj = remote.data ? await openBox(remote.data, cred.aes) : null;
-        if (acc !== currentAcc) { result = null; break; }
+        if (acc !== currentAcc || run !== syncRun) { result = null; break; }
         const theirs = obj ? mergeRemote(obj) : null;
         const mine = pack(tasks, notes, tombs);
         if (theirs === mine) break;                      // the cloud already has everything
         const put = await api(cred, 'PUT', { baseRev: remote.rev, data: await sealBox(JSON.parse(mine), cred.aes) });
         if (!put.conflict) break;
-        if (i >= 3) { result = 'server'; break; }        // someone keeps writing: try again later
+        if (i >= 5) { result = 'server'; break; }        // someone keeps writing: try again later
+        remote = put;                                    // a conflict reply carries the cloud's current version
       }
     } catch (e) {
       result = (e && e.kind) || 'error';
     }
+    if (run !== syncRun) return;                         // a newer run took over
     syncBusy = false;
     if (result && acc === currentAcc) setSync(result);
-    if (syncAgain) { syncAgain = false; scheduleSync(300); }
+    if (syncAgain || (result && result !== 'ok' && result !== 'auth' && result !== 'decrypt')) {
+      syncAgain = false;
+      scheduleSync(result === 'ok' ? 300 : 15000);     // failed: retry soon instead of waiting for the 45 s tick
+    }
   }
 
   const SYNC_TEXT = {

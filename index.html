@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src https://planner-sync.nikineru91.workers.dev; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src https://planner-sync.nikineru91.workers.dev; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15171d" media="(prefers-color-scheme: dark)">
@@ -457,6 +457,55 @@
     max-width: calc(100% - 32px);
   }
   .toast.on { opacity: 1; transform: translateX(-50%); }
+
+  /* ---------- Attachments ---------- */
+  .tclip { font-size: 12px; color: var(--muted); margin-top: 3px; font-weight: 600; }
+  .files { display: flex; flex-direction: column; gap: 6px; }
+  .files:not(:empty) { margin-bottom: 8px; }
+  .file {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 6px 8px;
+  }
+  .file .fico {
+    flex: 0 0 auto; width: 36px; height: 36px; border-radius: 7px; overflow: hidden;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 18px; background: var(--panel);
+  }
+  .file .fico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .file .fmain { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; }
+  .file .fname { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file .fsize { font-size: 12px; color: var(--muted); }
+  .file .fdel { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 8px; color: var(--muted); }
+  .add.attach { width: 100%; }
+  a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+  a.btn.primary { color: var(--accent-text); }
+  .viewer {
+    position: fixed; inset: 0; z-index: 35; background: rgba(10, 12, 16, .92); color: #fff;
+    display: flex; flex-direction: column;
+  }
+  .viewer .vw-top { display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-t) + 8px) 10px 8px; }
+  .viewer .vw-name { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .viewer .tb-btn { background: rgba(255, 255, 255, .12); color: #fff; text-decoration: none; }
+  .viewer .vw-body { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 10px 10px calc(16px + var(--safe-b)); }
+  .viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+  .viewer pre { align-self: stretch; margin: 0; white-space: pre-wrap; overflow-wrap: break-word; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; background: rgba(255, 255, 255, .06); padding: 14px; border-radius: 10px; width: 100%; max-width: 760px; }
+  .viewer .vw-msg { text-align: center; color: #c9ced9; max-width: 340px; line-height: 1.5; }
+  .viewer .vw-msg b { display: block; font-size: 44px; margin-bottom: 8px; }
+
+  /* ---------- Import ---------- */
+  #impText { min-height: 130px; font-size: 14px; }
+  .imp-sum { font-size: 13.5px; font-weight: 600; margin: 10px 0 6px; }
+  .imp-sum .bad { color: var(--danger); }
+  .imp-list { display: flex; flex-direction: column; gap: 4px; max-height: 32vh; overflow-y: auto; margin-bottom: 6px; }
+  .imp-row { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; padding: 5px 8px; border-radius: 8px; background: var(--bg); }
+  .imp-row .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; align-self: center; }
+  .imp-row .when { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .imp-row .what { flex: 1; min-width: 0; overflow-wrap: break-word; }
+  .imp-row.dup { opacity: .5; }
+  .imp-row.err { color: var(--danger); background: transparent; border: 1px dashed var(--line); }
+  .imp-pick { display: flex; gap: 8px; margin-bottom: 10px; }
+  .imp-pick .btn { flex: 1; }
+  details.hint summary { cursor: pointer; font-weight: 600; }
+  details.hint pre { white-space: pre-wrap; background: var(--bg); padding: 8px 10px; border-radius: 8px; font-size: 12px; margin: 6px 0; }
 </style>
 </head>
 <body data-w="m">
@@ -556,6 +605,12 @@
     <label for="fNote">Заметка</label>
     <textarea class="inp" id="fNote" rows="3" placeholder="Подробности (необязательно)"></textarea>
   </div>
+  <div class="field">
+    <label>Файлы</label>
+    <div class="files" id="fFiles"></div>
+    <button type="button" class="add attach" id="attachBtn">📎 Прикрепить файл</button>
+    <input type="file" id="attachInput" multiple hidden>
+  </div>
   <label class="check-row" id="doneRow"><input type="checkbox" id="fDone"> Выполнено</label>
   <div class="actions">
     <button type="button" class="btn danger" id="delBtn">Удалить</button>
@@ -611,12 +666,53 @@
       <button data-w="l">Широкие</button>
     </div>
   </div>
+  <button class="menu-item" id="impOpenBtn"><span class="ico">📥</span> Загрузить дела из файла или текста</button>
   <button class="menu-item" id="exportBtn"><span class="ico">⬇</span> Сохранить резервную копию</button>
   <button class="menu-item" id="importBtn"><span class="ico">⬆</span> Загрузить из копии</button>
   <button class="menu-item" id="clearDoneBtn"><span class="ico">🧹</span> Удалить выполненные</button>
-  <p class="hint">Копия сохраняет дела и заметки текущего аккаунта в файл. Храните её как личные записи — внутри обычный текст.</p>
+  <p class="hint">Копия сохраняет дела, заметки и прикреплённые файлы текущего аккаунта в файл. Храните её как личные записи — внутри обычный текст.</p>
 </div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<div class="sheet" id="impSheet">
+  <div class="grab"></div>
+  <h2>Загрузить дела</h2>
+  <div class="imp-pick">
+    <button type="button" class="btn" id="impPick">📄 Выбрать файл</button>
+    <button type="button" class="btn" id="impClear">Очистить</button>
+  </div>
+  <textarea class="inp" id="impText" rows="7" spellcheck="false" placeholder="…или вставьте текст: по делу на строку.&#10;&#10;1 декабря&#10;10:00-12:00 Математика: билеты 1–10 | повторить формулы&#10;15:00 Сдать реферат красным цветом&#10;2026-12-02 Физика, глава 3"></textarea>
+  <div class="imp-sum" id="impSum"></div>
+  <div class="imp-list" id="impList"></div>
+  <details class="hint">
+    <summary>Какие форматы понимает</summary>
+    <p><b>Текст (.txt)</b> — одно дело на строку, как в голосовом вводе: «12 декабря в 10:00 консультация», «завтра сдать реферат».
+      Строка только с датой («1 декабря», «# 2026-12-01») задаёт день для следующих строк.
+      Время: «10:00», «10:00-12:00», «с 10 до 12», «на 2 часа». После « | » — заметка. Цвет: «красным цветом» или #ef4444.
+      Напоминание: 🔔 или 🔔15 (за 15 минут). «[x]» в начале — уже выполнено.</p>
+    <p><b>Таблица (.csv)</b> из Excel/Google Таблиц — столбцы «дата», «время», «конец», «название», «заметка», «цвет».</p>
+    <p><b>JSON</b> — список дел:</p>
+    <pre>[{"date": "2026-12-01", "time": "10:00", "end": "12:00",
+  "title": "Математика", "note": "билеты 1–10",
+  "color": "red", "remind": 15}]</pre>
+    <p>Дела добавляются к уже имеющимся; точные повторы (та же дата, время и название) пропускаются.</p>
+  </details>
+  <div class="actions">
+    <button type="button" class="btn" id="impCancel">Отмена</button>
+    <button type="button" class="btn primary" id="impAdd" disabled>Добавить</button>
+  </div>
+</div>
+<input type="file" id="impFile" accept=".txt,.csv,.json,.tsv,.md,text/plain,text/csv,application/json" hidden>
+
+<div class="viewer hidden" id="viewer">
+  <div class="vw-top">
+    <div class="vw-name" id="vwName"></div>
+    <a class="tb-btn hidden" id="vwOpen" target="_blank" rel="noopener">Открыть</a>
+    <a class="tb-btn" id="vwSave">Скачать</a>
+    <button class="tb-btn icon" id="vwClose" aria-label="Закрыть">✕</button>
+  </div>
+  <div class="vw-body" id="vwBody"></div>
+</div>
 
 <div class="sheet" id="voice">
   <div class="grab"></div>
@@ -668,7 +764,22 @@
     };
     if (Number.isFinite(+t.order) && t.order !== null && t.order !== '') c.order = +t.order;
     if (REMINDS.includes(t.remind)) c.remind = t.remind;
+    const files = arr(t.files).map(cleanFile).filter(Boolean).slice(0, MAX_FILES);
+    if (files.length) c.files = files;
     return c;
+  };
+  // a task keeps only the list of its files; the contents live in IndexedDB ('file:<id>') and, for cloud accounts, encrypted in the cloud
+  const MAX_FILES = 20, MAX_FILE = 10 * 1024 * 1024;
+  const cleanFile = f => {
+    if (!f || typeof f !== 'object') return null;
+    const id = cleanId(f.id);
+    if (id.length < 4) return null;
+    return {
+      id,
+      name: String(f.name || 'файл').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) || 'файл',
+      type: /^[\w.+-]{1,60}\/[\w.+-]{1,100}$/.test(f.type) ? f.type : '',
+      size: Math.min(Math.max(Math.round(+f.size) || 0, 0), MAX_FILE * 2)
+    };
   };
   const cleanNote = n => {
     if (!n || typeof n !== 'object' || typeof n.text !== 'string' || !n.text.trim()) return null;
@@ -813,6 +924,7 @@
         ${t.time ? `<div class="ttime">${timeLabel(t)}${bell(t)}</div>` : ''}
         <div class="ttitle">${esc(t.title)}</div>
         ${t.note ? `<div class="tnote">${esc(t.note)}</div>` : ''}
+        ${t.files ? `<div class="tclip">📎 ${t.files.length}</div>` : ''}
       </div>
     </div>`;
   }
@@ -940,7 +1052,7 @@
       `left:${toMin(t.time) / 60 * hw}px;width:${w}px;top:${10 + lane * LANE}px`;
     return `<div class="${cls.join(' ')}" data-act="edit" data-id="${t.id}" style="${style}" title="${esc(t.title)}">
       <button class="chk" data-act="toggle" aria-label="Выполнено"></button>
-      <div class="tbody"><div class="ttime">${timeLabel(t)}${bell(t)}</div><div class="ttitle">${esc(t.title)}</div></div>
+      <div class="tbody"><div class="ttime">${timeLabel(t)}${bell(t)}${t.files ? ' 📎' : ''}</div><div class="ttitle">${esc(t.title)}</div></div>
       <div class="rz" data-act="resize" title="Потяните, чтобы изменить длительность"></div>
     </div>`;
   }
@@ -1385,6 +1497,8 @@
     $('delBtn').classList.toggle('hidden', !t);
     pickedColor = t ? t.color : settings.color;
     renderSwatches();
+    editFiles = t && t.files ? t.files.map(f => Object.assign({}, f)) : [];
+    renderEditFiles();
     showSheet(editor);
     if (!t) setTimeout(() => $('fTitle').focus(), 60);
   }
@@ -1404,9 +1518,11 @@
       done: $('fDone').checked
     };
     if (pickedRemind != null && data.time) data.remind = pickedRemind;
+    if (editFiles.length) data.files = editFiles.slice();
     const existing = editingId && tasks.find(x => x.id === editingId);
     if (existing) {
       delete existing.remind;
+      delete existing.files;
       Object.assign(existing, data);
     } else {
       tasks.push(Object.assign({ id: uid(), created: Date.now() }, data, { done: false }));
@@ -1451,6 +1567,111 @@
   $('cancelBtn').onclick = closeSheets;
   $('clrTime').onclick = () => { $('fTime').value = ''; renderDurs(); renderRems(); };
 
+  // ---------- Attachments ----------
+  // Contents are kept in IndexedDB on this device. In a cloud account each file is also encrypted with
+  // the account key and uploaded on its own (server: /v1/file/<id>), so other devices fetch it when opened.
+  let editFiles = [];
+  const sizeLabel = n => n < 1024 ? `${n} Б` : n < 1024 * 1024 ? `${Math.round(n / 1024)} КБ` : `${(n / 1048576).toFixed(1).replace('.', ',')} МБ`;
+  const isImage = f => /^image\/(png|jpe?g|gif|webp|bmp|avif|svg\+xml)$/i.test(f.type);
+  const fileIcon = f => isImage(f) ? '🖼' : /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? '📕' :
+    /^text\//.test(f.type) ? '📄' : /^audio\//.test(f.type) ? '🎵' : /^video\//.test(f.type) ? '🎬' :
+    /word|document|\.docx?$/i.test(f.type + f.name) ? '📘' : /sheet|excel|\.xlsx?$/i.test(f.type + f.name) ? '📗' :
+    /presentation|powerpoint|\.pptx?$/i.test(f.type + f.name) ? '📙' : '📎';
+  const readBuf = f => f.arrayBuffer ? f.arrayBuffer() : new Response(f).arrayBuffer();
+  const thumbs = new Map();    // file id → blob URL for the small previews in the editor
+
+  function renderEditFiles() {
+    for (const u of thumbs.values()) URL.revokeObjectURL(u);
+    thumbs.clear();
+    $('fFiles').innerHTML = editFiles.map(f => `<div class="file" data-fid="${f.id}">
+        <span class="fico">${fileIcon(f)}</span>
+        <button type="button" class="fmain" data-act="fopen"><span class="fname">${esc(f.name)}</span><span class="fsize">${sizeLabel(f.size)}</span></button>
+        <button type="button" class="fdel" data-act="fdel" aria-label="Убрать файл">✕</button>
+      </div>`).join('');
+    $('attachBtn').classList.toggle('hidden', editFiles.length >= MAX_FILES);
+    // pictures that are already on this device get a real thumbnail (never svg: shown only inside <img>, but keep it simple)
+    editFiles.filter(f => isImage(f) && !/svg/.test(f.type)).forEach(async f => {
+      const rec = await idbGet('file:' + f.id);
+      const slot = $('fFiles').querySelector(`[data-fid="${f.id}"] .fico`);
+      if (!rec || !slot) return;
+      const u = URL.createObjectURL(new Blob([rec.data], { type: f.type }));
+      thumbs.set(f.id, u);
+      slot.innerHTML = '';
+      const img = new Image();
+      img.alt = '';
+      img.src = u;
+      slot.appendChild(img);
+    });
+  }
+  $('attachBtn').onclick = () => $('attachInput').click();
+  $('attachInput').onchange = async e => {
+    const picked = [...e.target.files];
+    e.target.value = '';
+    for (const f of picked) {
+      if (editFiles.length >= MAX_FILES) { toast(`Не больше ${MAX_FILES} файлов в одном деле`); break; }
+      if (f.size > MAX_FILE) { toast(`«${f.name}» больше 10 МБ — не прикреплён`); continue; }
+      const meta = cleanFile({ id: uid(), name: f.name, type: f.type, size: f.size });
+      let ok = false;
+      try { ok = await idbPut('file:' + meta.id, { data: await readBuf(f), name: meta.name, type: meta.type }); } catch { ok = false; }
+      if (!ok) { toast('Не хватает места на устройстве для файла'); continue; }
+      editFiles.push(meta);
+    }
+    renderEditFiles();
+  };
+  $('fFiles').addEventListener('click', e => {
+    const act = e.target.closest('[data-act]'), row = e.target.closest('[data-fid]');
+    if (!act || !row) return;
+    const f = editFiles.find(x => x.id === row.dataset.fid);
+    if (!f) return;
+    if (act.dataset.act === 'fdel') { editFiles = editFiles.filter(x => x !== f); renderEditFiles(); }
+    else openFile(f);
+  });
+
+  // ----- viewer -----
+  const viewer = $('viewer');
+  let viewerUrl = null;
+  // only these types may be opened by the browser itself; everything else is handed over as a download,
+  // so an attached .html/.svg can never run as a page of the planner
+  const SAFE_OPEN = /^(image\/(png|jpe?g|gif|webp|bmp|avif)|application\/pdf|text\/plain)$/i;
+  async function openFile(f) {
+    const rec = (await idbGet('file:' + f.id)) || await fetchFile(f);
+    if (!rec) return;
+    closeViewer();
+    const type = f.type || rec.type || '';
+    const blob = new Blob([rec.data], { type: SAFE_OPEN.test(type) ? type : 'application/octet-stream' });
+    viewerUrl = URL.createObjectURL(blob);
+    $('vwName').textContent = f.name;
+    const save = $('vwSave');
+    save.href = viewerUrl;
+    save.download = f.name;
+    $('vwOpen').href = viewerUrl;
+    $('vwOpen').classList.toggle('hidden', !SAFE_OPEN.test(type));
+    const body = $('vwBody');
+    body.innerHTML = '';
+    if (isImage(f)) {
+      const img = new Image();
+      img.alt = f.name;
+      img.src = /svg/.test(type) ? URL.createObjectURL(new Blob([rec.data], { type })) : viewerUrl;
+      if (img.src !== viewerUrl) img.onload = () => URL.revokeObjectURL(img.src);
+      body.appendChild(img);
+    } else if (/^text\//.test(type) && rec.data.byteLength < 400 * 1024) {
+      const pre = document.createElement('pre');
+      pre.textContent = td.decode(rec.data);
+      body.appendChild(pre);
+    } else {
+      body.innerHTML = `<div class="vw-msg"><b>${fileIcon(f)}</b>${esc(f.name)}<br>${sizeLabel(rec.data.byteLength)}<br><br>
+        ${SAFE_OPEN.test(type) ? 'Нажмите «Открыть» или «Скачать».' : 'Предпросмотра нет — нажмите «Скачать», файл откроется в подходящем приложении.'}</div>`;
+    }
+    viewer.classList.remove('hidden');
+  }
+  function closeViewer() {
+    viewer.classList.add('hidden');
+    $('vwBody').innerHTML = '';
+    if (viewerUrl) { const u = viewerUrl; viewerUrl = null; setTimeout(() => URL.revokeObjectURL(u), 60000); }
+  }
+  $('vwClose').onclick = closeViewer;
+  viewer.addEventListener('click', e => { if (e.target === viewer || e.target.id === 'vwBody') closeViewer(); });
+
   function showSheet(el) {
     closeSheets();
     backdrop.classList.add('on');
@@ -1466,6 +1687,7 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (drag) endDrag();
+      else if (!viewer.classList.contains('hidden')) closeViewer();
       else if (document.querySelector('.sheet.on')) closeSheets();
       else if (notesOpen) $('notesBack').click();
       else if (dayDate) $('backBtn').click();
@@ -1490,8 +1712,17 @@
     if (dayDate) renderDay();
   };
 
-  $('exportBtn').onclick = () => {
-    const blob = new Blob([JSON.stringify({ app: 'planner', version: 2, tasks, notes }, null, 2)], { type: 'application/json' });
+  $('exportBtn').onclick = async () => {
+    // attached files that are on this device go into the copy as base64
+    const files = {};
+    let missing = 0;
+    for (const t of tasks) for (const f of t.files || []) {
+      const rec = await idbGet('file:' + f.id);
+      if (rec) files[f.id] = toB64(new Uint8Array(rec.data));
+      else missing++;
+    }
+    if (missing) toast(`${missing} файл(ов) нет на этом устройстве — в копию не попали`);
+    const blob = new Blob([JSON.stringify({ app: 'planner', version: 3, tasks, notes, files }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `planner-${today()}.json`;
@@ -1512,6 +1743,13 @@
       if (!Array.isArray(list)) throw new Error();
       const valid = list.map(cleanTask).filter(Boolean);
       const validNotes = arr(data.notes).map(cleanNote).filter(Boolean);
+      if (data.files && typeof data.files === 'object') {
+        for (const t of valid) for (const f of t.files || []) {
+          const b = data.files[f.id];
+          if (typeof b !== 'string' || (await idbGet('file:' + f.id))) continue;
+          try { await idbPut('file:' + f.id, { data: fromB64(b).buffer, name: f.name, type: f.type }); } catch { /* broken entry: skip */ }
+        }
+      }
       const replace = confirm(`В файле ${valid.length} дел и ${validNotes.length} заметок.\n\nОК — заменить текущие.\nОтмена — добавить к текущим.`);
       if (replace) { tasks = valid; notes = validNotes; }
       else {
@@ -1590,6 +1828,7 @@
       time = `${pad(h)}:${pad(mi)}`;
     };
     const dayOfMonth = (day, mo, y) => {
+      if (!(mo >= 0 && mo < 12)) return false;
       let year = y || T.getFullYear();
       let d = new Date(year, mo, day);
       if (d.getDate() !== day) return false;
@@ -1829,6 +2068,290 @@
   $('vAdd').onclick = () => { stopListening(); commitVoice(); };
   $('vCancel').onclick = closeSheets;
 
+  // ---------- Import tasks from a file or pasted text (.txt / .csv / .json) ----------
+  const MAX_IMPORT = 3000;
+  const COLOR_NAMES = {
+    blue: '#4f7cff', green: '#22b07d', yellow: '#f5a524', orange: '#f5a524', red: '#ef4444',
+    purple: '#a855f7', violet: '#a855f7', pink: '#ec4899', teal: '#14b8a6', cyan: '#14b8a6', gray: '#64748b', grey: '#64748b'
+  };
+  function normColor(v) {
+    const s = String(v || '').trim().toLowerCase().replace(/ё/g, 'е');
+    if (!s) return null;
+    if (/^#[0-9a-f]{3}([0-9a-f]{3})?$/.test(s)) return s;
+    if (/^[0-9a-f]{6}$/.test(s)) return '#' + s;
+    if (COLOR_NAMES[s]) return COLOR_NAMES[s];
+    const ru = COLOR_WORDS.find(c => s.startsWith(c[0]));
+    return ru ? ru[1] : null;
+  }
+  const T0 = () => parse(today());
+  // day + month (0-based) without a year → the nearest such date from today on
+  function nearDate(day, mo, y) {
+    if (!(mo >= 0 && mo < 12)) return null;
+    let d = new Date(y || T0().getFullYear(), mo, day);
+    if (d.getDate() !== day) return null;
+    if (!y && d < T0()) d = new Date(d.getFullYear() + 1, mo, day);
+    return fmt(d);
+  }
+  function normDate(v) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return null;
+    let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+    if (m) return nearDate(+m[3], +m[2] - 1, +m[1]);
+    m = /^(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?$/.exec(s);
+    if (m) return nearDate(+m[1], +m[2] - 1, m[3] && (m[3].length === 2 ? 2000 + +m[3] : +m[3]));
+    return parsePhrase(s).date;                  // «завтра», «12 декабря», «в пятницу»
+  }
+  function normTime(v) {
+    const m = /^(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?$/.exec(String(v == null ? '' : v).trim());
+    if (!m || +m[1] > 24 || +(m[2] || 0) > 59) return null;
+    return +m[1] === 24 ? '23:59' : `${pad(+m[1])}:${pad(+(m[2] || 0))}`;
+  }
+  function normDur(v) {
+    if (typeof v === 'number') return v > 0 ? Math.round(v) : 0;
+    const s = String(v || '').trim().toLowerCase().replace(',', '.');
+    let m = /^(\d{1,2}):(\d{2})$/.exec(s);
+    if (m) return +m[1] * 60 + +m[2];
+    m = /^(\d+(?:\.\d+)?)\s*(ч|h|час\p{L}*|мин\p{L}*|m|min)?$/u.exec(s);
+    if (!m) return 0;
+    return Math.round(/^(ч|h|час)/.test(m[2] || '') ? +m[1] * 60 : +m[1]);
+  }
+  function normRemind(v) {
+    if (v === true) return 0;
+    const n = typeof v === 'number' ? v : parseInt(v, 10);
+    if (!Number.isFinite(n)) return null;
+    return REMINDS.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a);
+  }
+  const truthy = v => v === true || /^(1|true|yes|да|x|х|\+|✓|✔)$/i.test(String(v == null ? '' : v).trim());
+
+  // one object (JSON item or CSV row) → { task } or { error }
+  function importObject(o, where) {
+    const pickF = (...names) => { for (const n of names) if (o[n] != null && o[n] !== '') return o[n]; return null; };
+    const title = String(pickF('title', 'name', 'task', 'название', 'дело', 'задача') || '').replace(/\s+/g, ' ').trim();
+    if (!title) return { error: `${where}: нет названия` };
+    const date = normDate(pickF('date', 'day', 'дата', 'день'));
+    if (!date) return { error: `${where}: не понял дату — «${title}»` };
+    const time = normTime(pickF('time', 'start', 'время', 'начало')) || '';
+    let dur = 0;
+    const end = normTime(pickF('end', 'until', 'конец', 'до', 'окончание'));
+    if (time && end && toMin(end) > toMin(time)) dur = toMin(end) - toMin(time);
+    else if (time) dur = normDur(pickF('dur', 'duration', 'длительность', 'минут') || 0);
+    const t = {
+      title: title.slice(0, 200), date, time, dur: time ? Math.min(dur, DAY_MIN - toMin(time)) : 0,
+      note: String(pickF('note', 'notes', 'description', 'заметка', 'описание', 'комментарий') || '').trim().slice(0, 5000),
+      color: normColor(pickF('color', 'цвет')) || null,
+      done: truthy(pickF('done', 'выполнено', 'готово'))
+    };
+    const rem = pickF('remind', 'reminder', 'напоминание', 'напомнить');
+    if (time && rem != null && rem !== false && normRemind(rem) != null) t.remind = normRemind(rem);
+    return { task: t };
+  }
+
+  function importJSON(s) {
+    let data;
+    try { data = JSON.parse(s); } catch (e) { return { items: [], errors: ['JSON с ошибкой: ' + String(e.message || '').slice(0, 120)] }; }
+    let list = Array.isArray(data) ? data : data && (data.tasks || data.дела || data.items);
+    // also { "2026-12-01": [ … ], … }
+    if (!Array.isArray(list) && data && typeof data === 'object') {
+      list = [];
+      for (const [k, v] of Object.entries(data)) if (Array.isArray(v) && normDate(k)) for (const x of v) list.push(Object.assign({ date: k }, typeof x === 'string' ? { title: x } : x));
+    }
+    if (!Array.isArray(list)) return { items: [], errors: ['В JSON не найден список дел'] };
+    const items = [], errors = [];
+    list.slice(0, MAX_IMPORT).forEach((o, i) => {
+      if (!o || typeof o !== 'object') { errors.push(`Дело ${i + 1}: не объект`); return; }
+      const r = importObject(o, `Дело ${i + 1}`);
+      if (r.task) items.push(r.task); else errors.push(r.error);
+    });
+    return { items, errors };
+  }
+
+  function csvRows(s) {
+    const first = s.split(/\r?\n/, 1)[0];
+    const sep = [';', '\t', ','].map(c => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const rows = [];
+    let row = [], cell = '', q = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (q) {
+        if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch;
+      } else if (ch === '"' && !cell.trim()) { q = true; cell = ''; }
+      else if (ch === sep) { row.push(cell.trim()); cell = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && s[i + 1] === '\n') i++;
+        row.push(cell.trim()); rows.push(row); row = []; cell = '';
+      } else cell += ch;
+    }
+    row.push(cell.trim());
+    rows.push(row);
+    return rows.filter(r => r.some(c => c));
+  }
+  const CSV_HEAD = /^(date|day|дата|день|time|start|время|начало|title|name|task|название|дело|задача)$/;
+  function looksCSV(s) {
+    const head = csvRows(s.split(/\r?\n/, 1)[0])[0] || [];
+    return head.length > 1 && head.filter(h => CSV_HEAD.test(h.toLowerCase().replace(/ё/g, 'е'))).length >= 2;
+  }
+  function importCSV(s) {
+    const rows = csvRows(s);
+    const head = rows.shift().map(h => h.toLowerCase().replace(/ё/g, 'е').trim());
+    const items = [], errors = [];
+    rows.slice(0, MAX_IMPORT).forEach((r, i) => {
+      const o = {};
+      head.forEach((h, k) => { if (h) o[h] = r[k]; });
+      const res = importObject(o, `Строка ${i + 2}`);
+      if (res.task) items.push(res.task); else errors.push(res.error);
+    });
+    return { items, errors };
+  }
+
+  // plain text: one task per line, same language as the voice input
+  const WEEKDAY_WORDS = R(`${B}(?:в|во)?\\s*(?:воскресень|понедельник|вторник|сред|четверг|пятниц|суббот)\\p{L}*[,.]?(?=\\s|$)`, 'giu');
+  function importLine(line, curDate) {
+    let s = line;
+    const out = {};
+    const cut = (re, fn) => { const m = re.exec(s); if (!m || fn(m) === false) return false; s = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).trim(); return true; };
+    cut(/^\[( |x|х|✓|✔)?\]\s*/i, m => { out.done = !!(m[1] && m[1].trim()); });
+    const bar = s.indexOf(' | ') >= 0 ? s.indexOf(' | ') : s.indexOf('|');
+    if (bar >= 0) { out.note = s.slice(bar + (s[bar] === ' ' ? 3 : 1)).trim(); s = s.slice(0, bar).trim(); }
+    // explicit dates first, so «пн, 1 декабря» means the 1st and not the nearest Monday
+    cut(/(?:^|\s)(\d{4})-(\d{1,2})-(\d{1,2})(?=\s|$|[,.:])/, m => { out.date = nearDate(+m[3], +m[2] - 1, +m[1]); if (!out.date) return false; });
+    if (!out.date) cut(/(?:^|\s)(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?(?=\s|$|[,:])/, m => { out.date = nearDate(+m[1], +m[2] - 1, m[3] && (m[3].length === 2 ? 2000 + +m[3] : +m[3])); if (!out.date) return false; });
+    if (!out.date) cut(R(`(?:^|\\s)(\\d{1,2})\\s+${MONTH_RE}(?:\\s+(?<y>\\d{4})(?:\\s*(?:года|год|г\\.?))?)?(?=[\\s,.:]|$)`, 'iu'), m => {
+      out.date = nearDate(+m[1], MONTH_STEMS.findIndex(st => m.groups.mo.toLowerCase().startsWith(st)), m.groups.y && +m.groups.y);
+      if (!out.date) return false;
+    });
+    if (out.date) s = s.replace(WEEKDAY_WORDS, ' ').trim();
+    // «10.00» that is not a date is a time
+    if (!out.time) cut(/(?:^|\s)(\d{1,2})\.(\d{2})(?=\s|$|[,:])/, m => { out.time = normTime(`${m[1]}:${m[2]}`); if (!out.time) return false; });
+    // «10:00-12:00», «10.00–12.30»
+    cut(/(?:^|\s)(\d{1,2})[:.](\d{2})\s*[-–—]\s*(\d{1,2})[:.](\d{2})(?=\s|$|[,.:])/, m => {
+      out.time = normTime(`${m[1]}:${m[2]}`);
+      const end = normTime(`${m[3]}:${m[4]}`);
+      if (out.time && end && toMin(end) > toMin(out.time)) out.dur = toMin(end) - toMin(out.time);
+    });
+    cut(/(?:^|\s)#([0-9a-f]{6}|[0-9a-f]{3})(?=\s|$)/i, m => { out.color = '#' + m[1].toLowerCase(); });
+    cut(/(?:^|\s)🔔\s*(\d{1,3})?(?:\s*мин\p{L}*)?(?=\s|$)/u, m => { out.remind = m[1] ? normRemind(m[1]) : 0; });
+    const p = parsePhrase(s);
+    const date = out.date || p.date;
+    if (!p.title) return date ? { header: date } : { skip: true };
+    const time = out.time || p.time || '';
+    const t = {
+      title: p.title.slice(0, 200), date: date || curDate, time,
+      dur: time ? (out.dur || p.dur || 0) : 0, note: (out.note || '').slice(0, 5000),
+      color: out.color || p.color || null, done: !!out.done
+    };
+    if (time) { const r = out.remind != null ? out.remind : p.remind; if (r != null) t.remind = r; }
+    if (!t.date) return { error: `не понял дату — «${line.slice(0, 80)}». Добавьте дату в строку или строку-заголовок с датой выше` };
+    return { task: t };
+  }
+  function importText(s) {
+    const items = [], errors = [];
+    let cur = null;
+    s.split(/\r?\n/).slice(0, MAX_IMPORT * 2).forEach((raw, i) => {
+      let line = raw.replace(/\t/g, ' ').trim();
+      if (!line || /^(\/\/|--|={3,}|-{3,})/.test(line)) return;
+      const isHead = /^#+\s/.test(line);
+      // markdown headers and list bullets: «## 1 декабря», «- …», «* …», «1) …»
+      line = line.replace(/^#+\s+/, '').replace(/^(?:[-*•–—]|\d{1,3}[)]|\d{1,3}\.(?=\s))\s+/, '').replace(/^\*\*(.*)\*\*:?$/, '$1').trim();
+      if (!line) return;
+      const r = importLine(line, cur);
+      if (r.header) { cur = r.header; return; }
+      if (isHead) return;                       // a section title without a date, e.g. «## Неделя 1»
+      if (r.task) items.push(r.task);
+      else if (r.error) errors.push(`Строка ${i + 1}: ${r.error}`);
+    });
+    return { items: items.slice(0, MAX_IMPORT), errors };
+  }
+  function parseImport(text, name = '') {
+    const s = String(text || '').replace(/^﻿/, '').trim();
+    if (!s) return { items: [], errors: [] };
+    if (/\.json$/i.test(name) || /^[[{]/.test(s)) return importJSON(s);
+    if (/\.(csv|tsv)$/i.test(name) || looksCSV(s)) return importCSV(s);
+    return importText(s);
+  }
+
+  // ----- import sheet -----
+  const dupKey = t => `${t.date}|${t.time || ''}|${t.title.trim().toLowerCase()}`;
+  let impParsed = { items: [], errors: [] }, impName = '';
+  function renderImport() {
+    impParsed = parseImport($('impText').value, impName);
+    const have = new Set(tasks.map(dupKey)), seen = new Set();
+    const rows = impParsed.items.map(t => {
+      const k = dupKey(t);
+      t._dup = have.has(k) || seen.has(k);
+      seen.add(k);
+      return t;
+    });
+    const fresh = rows.filter(t => !t._dup).length, dups = rows.length - fresh;
+    const errs = impParsed.errors;
+    $('impSum').innerHTML = !rows.length && !errs.length ? '' :
+      `${fresh} ${plural(fresh, 'новое дело', 'новых дела', 'новых дел')}` +
+      (dups ? ` · ${dups} уже ${plural(dups, 'есть', 'есть', 'есть')} — пропущу` : '') +
+      (errs.length ? ` · <span class="bad">${errs.length} не понял</span>` : '');
+    const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99'));
+    $('impList').innerHTML =
+      errs.slice(0, 50).map(e => `<div class="imp-row err">⚠ ${esc(e)}</div>`).join('') +
+      sorted.slice(0, 300).map(t => `<div class="imp-row${t._dup ? ' dup' : ''}">
+          <i class="dot" style="background:${t.color || settings.color}"></i>
+          <span class="when">${esc(dayLabel(t.date))}${t.time ? ' · ' + timeLabel(t) : ''}${t.remind != null ? ' 🔔' : ''}</span>
+          <span class="what">${t.done ? '✓ ' : ''}${esc(t.title)}${t.note ? ` <span style="color:var(--muted)">— ${esc(t.note.slice(0, 80))}</span>` : ''}</span>
+        </div>`).join('') +
+      (sorted.length > 300 ? `<div class="imp-row">… и ещё ${sorted.length - 300}</div>` : '');
+    $('impAdd').disabled = !fresh;
+    $('impAdd').textContent = fresh ? `Добавить ${fresh}` : 'Добавить';
+  }
+  function openImport() {
+    impName = '';
+    showSheet($('impSheet'));
+    renderImport();
+  }
+  let impTimer = null;
+  $('impOpenBtn').onclick = openImport;
+  $('impText').addEventListener('input', () => { clearTimeout(impTimer); impTimer = setTimeout(renderImport, 250); });
+  $('impPick').onclick = () => $('impFile').click();
+  $('impClear').onclick = () => { $('impText').value = ''; impName = ''; renderImport(); $('impText').focus(); };
+  $('impCancel').onclick = closeSheets;
+  $('impFile').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { toast('Файл слишком большой (больше 5 МБ)'); return; }
+    let text = await f.text();
+    // Excel on Windows often saves CSV in Windows-1251
+    if (text.includes('�')) { try { text = new TextDecoder('windows-1251').decode(await readBuf(f)); } catch { /* keep UTF-8 */ } }
+    impName = f.name;
+    $('impText').value = text;
+    renderImport();
+  };
+  $('impAdd').onclick = () => {
+    const now = Date.now();
+    const added = [];
+    const have = new Set(tasks.map(dupKey));
+    impParsed.items.forEach((x, i) => {
+      if (have.has(dupKey(x))) return;
+      have.add(dupKey(x));
+      const t = { id: uid() + i.toString(36), created: now + i, title: x.title, note: x.note, date: x.date, time: x.time,
+        dur: x.dur, color: x.color || settings.color, done: x.done };
+      if (x.remind != null) t.remind = x.remind;
+      const c = cleanTask(t);
+      if (c) added.push(c);
+    });
+    if (!added.length) return;
+    tasks.push(...added);
+    if (added.some(t => t.remind != null)) askNotifyPermission();
+    saveTasks();
+    closeSheets();
+    $('impText').value = '';
+    rerender();
+    const first = added.reduce((a, b) => a.date < b.date ? a : b);
+    if (!dayDate) scrollToDate(first.date, true);
+    const ids = new Set(added.map(t => t.id));
+    toastAction(`Добавлено ${added.length} ${plural(added.length, 'дело', 'дела', 'дел')}`, 'Отменить', () => {
+      tasks = tasks.filter(t => !ids.has(t.id));
+      saveTasks();
+      rerender();
+    }, 8000);
+  };
+
   // ---------- Notes ----------
   const notesView = $('notesView');
   let notesOpen = false, editingNote = null;
@@ -1985,6 +2508,99 @@
     }
   }
 
+  // ----- attached files in the cloud: each one encrypted separately, bound to its id -----
+  const fileAAD = id => te.encode('planner-file-v1:' + id);
+  async function sealBytes(buf, aes, id) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: fileAAD(id) }, aes, buf));
+    const out = new Uint8Array(12 + ct.length);
+    out.set(iv);
+    out.set(ct, 12);
+    return out;
+  }
+  async function openBytes(u8, aes, id) {
+    try {
+      return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(0, 12), additionalData: fileAAD(id) }, aes, u8.subarray(12));
+    } catch { throw { kind: 'decrypt' }; }
+  }
+  // → { status, buf?, old? }; old = the cloud runs a worker without file support
+  async function fileApi(cred, method, id, body) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 180000);
+    try {
+      let res;
+      try {
+        res = await fetch(`${SYNC_URL}/v1/file/${id}`, {
+          method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctrl.signal,
+          headers: Object.assign({ Authorization: 'Bearer ' + cred.auth }, body ? { 'Content-Type': 'application/octet-stream' } : {}),
+          body
+        });
+      } catch { throw { kind: 'offline' }; }
+      if (res.status === 200 && method === 'GET') return { status: 200, buf: await res.arrayBuffer() };
+      let old = false;
+      if (res.status === 404) { try { old = (await res.json()).error !== 'no_file'; } catch { old = true; } }
+      return { status: res.status, old };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  let cloudFiles = true, filesBusy = false;
+  const upKey = acc => sKey(acc, 'fup');
+  // upload this account's files that are on this device and not yet in the cloud
+  async function syncFiles(acc, cred) {
+    if (filesBusy || !cloudFiles) return;
+    filesBusy = true;
+    try {
+      const all = new Set();
+      for (const t of tasks) for (const f of t.files || []) all.add(f.id);
+      const up = new Set(arr(store.get(upKey(acc), [])).filter(id => all.has(id)));
+      for (const id of all) {
+        if (up.has(id) || acc !== currentAcc) continue;
+        const rec = await idbGet('file:' + id);
+        if (!rec) continue;                                   // attached on another device: it uploads from there
+        const r = await fileApi(cred, 'PUT', id, await sealBytes(rec.data, cred.aes, id));
+        if (r.status === 404 || r.status === 405) { cloudFiles = false; break; }   // old worker
+        if (r.status !== 200) break;                          // try again on the next sync
+        up.add(id);
+        store.set(upKey(acc), [...up]);
+      }
+      store.set(upKey(acc), [...up]);
+    } catch { /* offline: next sync retries */ } finally {
+      filesBusy = false;
+    }
+  }
+  async function fetchFile(f) {
+    if (currentAcc === LOCAL || !SYNC_URL) { toast('Файла нет на этом устройстве'); return null; }
+    toast('Загружаю файл из облака…');
+    try {
+      const cred = await credsFor(currentAcc);
+      const r = await fileApi(cred, 'GET', f.id);
+      if (r.status === 404) {
+        toast(r.old ? 'Облако пока не хранит файлы — обновите воркер (server/README.md)' : 'Файл ещё не в облаке — откройте планер на устройстве, где его прикрепили');
+        return null;
+      }
+      if (r.status !== 200) throw { kind: r.status === 401 ? 'auth' : 'server' };
+      const rec = { data: await openBytes(new Uint8Array(r.buf), cred.aes, f.id), name: f.name, type: f.type };
+      await idbPut('file:' + f.id, rec);
+      store.set(upKey(currentAcc), [...new Set([...arr(store.get(upKey(currentAcc), [])), f.id])]);
+      $('toast').classList.remove('on');
+      return rec;
+    } catch (e) {
+      toast(e && e.kind === 'offline' ? 'Нет сети — файл в облаке, откройте позже' : 'Не удалось получить файл из облака');
+      return null;
+    }
+  }
+  // remove contents of files that no task on this device refers to any more
+  async function gcFiles() {
+    const keys = await idbKeys();
+    if (!Array.isArray(keys)) return;
+    const used = new Set(editFiles.map(f => f.id));
+    for (const acc of [LOCAL, ...accounts.map(a => a.id)]) {
+      for (const t of acc === currentAcc ? tasks : readAccount(acc).tasks) for (const f of t.files || []) used.add(f.id);
+    }
+    for (const k of keys) if (typeof k === 'string' && k.startsWith('file:') && !used.has(k.slice(5))) await idbDel(k);
+  }
+
   const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   const pack = (t, n, tb) => JSON.stringify({
     v: 1,
@@ -2044,6 +2660,7 @@
         if (i >= 5) { result = 'server'; break; }        // someone keeps writing: try again later
         remote = put;                                    // a conflict reply carries the cloud's current version
       }
+      if (result === 'ok' && acc === currentAcc) syncFiles(acc, cred);   // in the background, never blocks the sync
     } catch (e) {
       result = (e && e.kind) || 'error';
     }
@@ -2132,7 +2749,7 @@
     if (!confirm(`Выйти из «${a.name}» на этом устройстве?\n\nКлюч и копия данных будут удалены с этого устройства. В облаке всё останется — чтобы вернуться, снова введите ключ.` +
       (unsynced ? '\n\n⚠ Последние изменения ещё не попали в облако и будут потеряны.' : ''))) return;
     if (id === currentAcc) await switchAccount(LOCAL);
-    ['tasks', 'notes', 'tombs'].forEach(w => store.del(sKey(id, w)));
+    ['tasks', 'notes', 'tombs', 'fup'].forEach(w => store.del(sKey(id, w)));
     accounts = accounts.filter(x => x.id !== id);
     creds.delete(id);
     saveAccounts();
@@ -2264,20 +2881,29 @@
     }
     return out.sort((a, b) => a.at - b.at).slice(0, 500);
   }
-  function idbPut(key, value) {
+  // one IndexedDB store 'kv' (shared with sw.js): reminders and attached files ('file:<id>')
+  function idbReq(mode, fn) {
     return new Promise(resolve => {
       try {
         const open = indexedDB.open('planner', 1);
         open.onupgradeneeded = () => open.result.createObjectStore('kv');
-        open.onerror = () => resolve();
+        open.onerror = () => resolve(undefined);
         open.onsuccess = () => {
-          const tx = open.result.transaction('kv', 'readwrite');
-          tx.objectStore('kv').put(value, key);
-          tx.oncomplete = tx.onerror = () => resolve();
+          const db = open.result;
+          try {
+            const tx = db.transaction('kv', mode);
+            const r = fn(tx.objectStore('kv'));
+            tx.oncomplete = () => { db.close(); resolve(mode === 'readwrite' ? true : r.result); };
+            tx.onerror = tx.onabort = () => { db.close(); resolve(mode === 'readwrite' ? false : undefined); };
+          } catch { db.close(); resolve(undefined); }
         };
-      } catch { resolve(); }
+      } catch { resolve(undefined); }
     });
   }
+  const idbGet = key => idbReq('readonly', s => s.get(key));
+  const idbPut = (key, value) => idbReq('readwrite', s => s.put(value, key));
+  const idbDel = key => idbReq('readwrite', s => s.delete(key));
+  const idbKeys = () => idbReq('readonly', s => s.getAllKeys());
   let remTimer = null, reminders = [];
   const FIRED_KEY = 'planner.fired.v1';
   function scheduleReminders(ms = 800) {
@@ -2348,6 +2974,7 @@
   renderTimeline();
   scrollToDate(today(), false);
   if (history.state && (history.state.day || history.state.notes)) history.replaceState(null, '');
+  setTimeout(gcFiles, 15000);
 })();
 </script>
 </body>

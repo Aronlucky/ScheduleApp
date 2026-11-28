@@ -16,6 +16,7 @@
 // уведомления устройство берёт из своей памяти.
 
 const MAX_BODY = 2 * 1024 * 1024;   // 2 МБ шифра — это десятки тысяч дел
+const MAX_FILE = 11 * 1024 * 1024;  // прикреплённый файл: до 10 МБ + шифрование
 const PUSH_KEY = 'push:all';
 const MAX_DEVICES = 50;
 const MAX_TIMES = 500;
@@ -56,13 +57,16 @@ export default {
     if (req.method === 'OPTIONS') return reply(null, cors['Access-Control-Allow-Origin'] ? 204 : 403, cors);
 
     const path = new URL(req.url).pathname;
-    if (path !== '/v1/data' && path !== '/v1/push') return reply({ error: 'not_found' }, 404, cors);
+    const fileMatch = /^\/v1\/file\/([A-Za-z0-9_-]{4,40})$/.exec(path);
+    if (path !== '/v1/data' && path !== '/v1/push' && !fileMatch) return reply({ error: 'not_found' }, 404, cors);
 
     // пропуск — 64 hex-символа; храним и сравниваем только его SHA-256
     const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || '');
     const accounts = new Set((env.ACCOUNTS || '').toLowerCase().split(/[\s,]+/).filter(Boolean));
     const id = m ? await sha256hex(m[1]) : '';
     if (!id || !accounts.has(id)) return reply({ error: 'unauthorized' }, 401, cors);
+
+    if (fileMatch) return handleFile(req, env, id, fileMatch[1], cors);
 
     if (path === '/v1/push') {
       if (req.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405, cors);
@@ -98,6 +102,29 @@ export default {
     ctx.waitUntil(sendDuePushes(env));
   }
 };
+
+// Прикреплённые файлы: каждый — отдельный зашифрованный блок 'file:<аккаунт>:<id>'.
+// Сервер получает уже зашифрованные байты (AES-256-GCM на устройстве) и не может их прочитать.
+async function handleFile(req, env, accountId, fileId, cors) {
+  const key = `file:${accountId}:${fileId}`;
+  if (req.method === 'GET') {
+    const buf = await env.DATA.get(key, 'arrayBuffer');
+    if (!buf) return reply({ error: 'no_file' }, 404, cors);
+    return new Response(buf, {
+      status: 200,
+      headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors }
+    });
+  }
+  if (req.method === 'PUT') {
+    if (+(req.headers.get('Content-Length') || 0) > MAX_FILE) return reply({ error: 'too_large' }, 413, cors);
+    const buf = await req.arrayBuffer();
+    if (buf.byteLength > MAX_FILE) return reply({ error: 'too_large' }, 413, cors);
+    if (buf.byteLength < 28) return reply({ error: 'bad_request' }, 400, cors);   // меньше, чем IV + метка — не шифр
+    await env.DATA.put(key, buf);
+    return reply({ ok: true }, 200, cors);
+  }
+  return reply({ error: 'method_not_allowed' }, 405, cors);
+}
 
 // { endpoint, times: [ms, …] } — заменить расписание этого устройства (пустой список — удалить)
 async function registerPush(req, env, accountId, cors) {
